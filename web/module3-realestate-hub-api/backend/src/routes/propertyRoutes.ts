@@ -23,8 +23,8 @@ import {
   createProperty,
   updateProperty,
   deleteProperty,
+  getStats,
 } from '../controllers/propertyController.js';
-
 const router = Router();
 
 // =============================================================================
@@ -45,6 +45,10 @@ const router = Router();
  */
 router.get('/', (req, res) => {
   void getAllProperties(req, res);
+});
+
+router.get('/stats', (req, res) => {
+  void getStats(req, res);
 });
 
 /**

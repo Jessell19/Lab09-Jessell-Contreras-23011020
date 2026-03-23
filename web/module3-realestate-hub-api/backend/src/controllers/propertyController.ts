@@ -35,7 +35,22 @@ import { propertyRepository } from '../repositories/propertyRepository.js';
 
 export async function getAllProperties(req: Request, res: Response): Promise<void> {
   try {
-    // Extraemos filtros de los query params
+    // Leer page y limit de la URL, con valores por defecto
+    const page = Number(req.query.page) || 1;
+    const limit = Number(req.query.limit) || 10;
+
+    // Validar que sean números positivos
+    if (page < 1 || limit < 1) {
+      res.status(400).json({
+        success: false,
+        error: {
+          message: 'page y limit deben ser números positivos',
+          code: 'VALIDATION_ERROR',
+        },
+      });
+      return;
+    }
+
     const filters: PropertyFilters = {
       search: req.query.search as string | undefined,
       propertyType: req.query.propertyType as PropertyFilters['propertyType'],
@@ -46,12 +61,17 @@ export async function getAllProperties(req: Request, res: Response): Promise<voi
       city: req.query.city as string | undefined,
     };
 
-    // Delegamos al repositorio
-    const properties = await propertyRepository.findAll(filters);
+    const { data, total } = await propertyRepository.findAll(filters, page, limit);
 
     res.json({
       success: true,
-      data: properties,
+      data,
+      meta: {
+        total,
+        page,
+        limit,
+        pages: Math.ceil(total / limit),
+      },
     });
   } catch (error) {
     console.error('Error al obtener propiedades:', error);
@@ -225,6 +245,30 @@ export async function deleteProperty(req: Request, res: Response): Promise<void>
     });
   } catch (error) {
     console.error('Error al eliminar propiedad:', error);
+    res.status(500).json({
+      success: false,
+      error: {
+        message: 'Error interno del servidor',
+        code: 'INTERNAL_ERROR',
+      },
+    });
+  }
+}
+
+// =============================================================================
+// GET /api/properties/stats - Obtener estadísticas
+// =============================================================================
+
+export async function getStats(req: Request, res: Response): Promise<void> {
+  try {
+    const stats = await propertyRepository.getStats();
+
+    res.json({
+      success: true,
+      data: stats,
+    });
+  } catch (error) {
+    console.error('Error al obtener estadísticas:', error);
     res.status(500).json({
       success: false,
       error: {

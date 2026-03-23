@@ -121,15 +121,28 @@ export const propertyRepository = {
   /**
    * Busca todas las propiedades con filtros opcionales.
    */
-  async findAll(filters?: PropertyFilters): Promise<Property[]> {
+async findAll(
+    filters?: PropertyFilters,
+    page: number = 1,
+    limit: number = 10
+  ): Promise<{ data: Property[]; total: number }> {
     const where = buildWhereClause(filters);
+    const skip = (page - 1) * limit;
 
-    const properties = await prisma.property.findMany({
-      where,
-      orderBy: { createdAt: 'desc' },
-    });
+    const [properties, total] = await Promise.all([
+      prisma.property.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        take: limit,
+        skip,
+      }),
+      prisma.property.count({ where }),
+    ]);
 
-    return properties.map(toProperty);
+    return {
+      data: properties.map(toProperty),
+      total,
+    };
   },
 
   /**
@@ -194,6 +207,42 @@ export const propertyRepository = {
       select: { id: true },
     });
     return property !== null;
+  },
+async exists(id: string): Promise<boolean> {
+    const property = await prisma.property.findUnique({
+      where: { id },
+      select: { id: true },
+    });
+    return property !== null;
+  },
+
+  async getStats() {
+    const [byType, global] = await Promise.all([
+      prisma.property.groupBy({
+        by: ['propertyType'],
+        _count: { id: true },
+        _avg: { price: true },
+      }),
+      prisma.property.aggregate({
+        _min: { price: true },
+        _max: { price: true },
+        _count: { id: true },
+      }),
+    ]);
+
+    const countByType: Record<string, number> = {};
+    byType.forEach((t) => {
+      countByType[t.propertyType] = t._count.id;
+    });
+
+    return {
+      total: global._count.id,
+      byType: countByType,
+      priceRange: {
+        min: global._min.price ?? 0,
+        max: global._max.price ?? 0,
+      },
+    };
   },
 };
 
